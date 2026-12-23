@@ -1,6 +1,7 @@
 
 const Complaint = require("../complaint/complaint.model");
 const Membership = require("../membership/membership.model");
+const mongoose = require("mongoose");
 
 const getDashboard = async (userId, workspaceId) => {
   const membership = await Membership.findOne({
@@ -39,7 +40,8 @@ const getDashboard = async (userId, workspaceId) => {
       status: { $nin: ["RESOLVED", "CLOSED"] }
     }),
     Complaint.aggregate([
-      { $match: baseFilter },
+      
+      { $match: { workspace: new mongoose.Types.ObjectId(workspaceId) } },
       {
         $group: {
           _id: "$category",

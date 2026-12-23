@@ -25,6 +25,7 @@ import {
   getWorkspaces,
   createWorkspace,
   joinWorkspace,
+  getWorkspace,
   getMembers,
   updateMemberRole
 } from "./api/workspace.api";
@@ -169,6 +170,7 @@ function WorkspacesPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const [role, setRole] = useState("");
 
   const load = async () => {
     const res = await getWorkspaces();
@@ -288,20 +290,33 @@ function WorkspacePage() {
   const [status, setStatus] = useState("");
   const [showMembers, setShowMembers] = useState(false);
   const navigate = useNavigate();
-
-  const load = async () => {
-    const [d, w, c] = await Promise.all([
-      getDashboard(workspaceId),
-      import("./api/workspace.api").then(m => m.getWorkspace(workspaceId)),
-      getComplaints(workspaceId, { search, status, page: 1, limit: 20 })
-    ]);
-    setDashboard(d.data.dashboard);
-    setWorkspace(w.data.workspace);
-    setComplaints(c.data.complaints);
-  };
+  const [role, setRole] = useState("");
 
   useEffect(() => {
-    load().catch(() => setError("Could not load workspace data"));
+    let ignore = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        const [d, w, c] = await Promise.all([
+          getDashboard(workspaceId),
+          getWorkspace(workspaceId),
+          getComplaints(workspaceId, { search, status, page: 1, limit: 20 })
+        ]);
+        if (ignore) return;
+        setDashboard(d.data.dashboard);
+        setWorkspace(w.data.workspace);
+        setRole(w.data.role);
+        setComplaints(c.data.complaints);
+        setError("");
+      } catch {
+        if (!ignore) setError("Could not load workspace data");
+      }
+    }, 300);
+
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
   }, [workspaceId, search, status]);
 
   const loadMembers = async () => {
@@ -371,7 +386,7 @@ function WorkspacePage() {
                   <p className="text-sm font-medium">{m.user?.name}</p>
                   <p className="text-xs text-slate-500">{m.user?.email}</p>
                 </div>
-                <select className="rounded-lg border px-2 py-1 text-sm" value={m.role} disabled={m.role === "OWNER"} onChange={(e) => changeRole(m._id, e.target.value)}>
+                <select className="rounded-lg border px-2 py-1 text-sm" value={m.role} disabled={role !== "OWNER" || m.role === "OWNER"} onChange={(e) => changeRole(m._id, e.target.value)}>
                   <option value="OWNER">OWNER</option>
                   <option value="MANAGER">MANAGER</option>
                   <option value="MEMBER">MEMBER</option>
@@ -472,17 +487,19 @@ function ComplaintDetailsPage() {
   const [message, setMessage] = useState("");
   const [nextStatus, setNextStatus] = useState("IN_PROGRESS");
   const [error, setError] = useState("");
-
+  const [role, setRole] = useState("");
   const load = async () => {
-    const [c, cm, a] = await Promise.all([
+    const [c, cm, a, w] = await Promise.all([
       getComplaint(workspaceId, complaintId),
       getComments(workspaceId, complaintId),
-      getActivity(workspaceId, complaintId)
+      getActivity(workspaceId, complaintId),
+      getWorkspace(workspaceId)
     ]);
 
     setComplaint(c.data.complaint);
     setComments(cm.data.comments);
     setActivity(a.data.activity);
+    setRole(w.data.role);
   };
 
   useEffect(() => {
@@ -502,7 +519,8 @@ function ComplaintDetailsPage() {
 
   const changeStatus = async () => {
     try {
-      await updateComplaintStatus(workspaceId, complaintId, nextStatus);
+      setError("");
+      await updateComplaintStatus(workspaceId, complaintId, selected);
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Could not update status");
@@ -519,6 +537,9 @@ function ComplaintDetailsPage() {
     RESOLVED: ["CLOSED", "OPEN"],
     CLOSED: []
   };
+  const options = transitions[complaint.status];
+  const selected = options.includes(nextStatus) ? nextStatus : options[0];
+  const canManage = role === "OWNER" || role === "MANAGER";
 
   return (
     <Layout>
@@ -550,24 +571,22 @@ function ComplaintDetailsPage() {
               {new Date(complaint.createdAt).toLocaleString()}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <select
-                className="rounded-lg border px-3 py-2 text-sm"
-                value={nextStatus}
-                onChange={(e) => setNextStatus(e.target.value)}
-              >
-                {transitions[complaint.status].map(s => (
-                  <option key={s} value={s}>{s.replace("_", " ")}</option>
-                ))}
-              </select>
-              <button
-                className={button}
-                disabled={transitions[complaint.status].length === 0}
-                onClick={changeStatus}
-              >
-                Update status
-              </button>
-            </div>
+            {canManage && options.length > 0 && (
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <select
+                  className="rounded-lg border px-3 py-2 text-sm"
+                  value={selected}
+                  onChange={(e) => setNextStatus(e.target.value)}
+                >
+                  {options.map((s) => (
+                    <option key={s} value={s}>{s.replace("_", " ")}</option>
+                  ))}
+                </select>
+                <button className={button} onClick={changeStatus}>
+                  Update status
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border bg-white p-6">
