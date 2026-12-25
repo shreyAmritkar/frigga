@@ -33,6 +33,15 @@ const joinWorkspace = async (req, res, next) => {
   }
 };
 
+const regenerateInviteCode = async (req, res, next) => {
+  try {
+    const inviteCode = await service.regenerateInviteCode(req.user.id, req.params.id);
+    res.status(200).json({ success: true, inviteCode });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getMyWorkspaces = async (req, res, next) => {
   try {
     const workspaces = await service.getMyWorkspaces(req.user.id);
@@ -90,6 +99,7 @@ const updateMemberRole = async (req, res, next) => {
 module.exports = {
   createWorkspace,
   joinWorkspace,
+  regenerateInviteCode,
   getMyWorkspaces,
   getWorkspaceDetails,
   getMembers,

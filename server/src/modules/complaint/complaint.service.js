@@ -96,6 +96,13 @@ const getComplaints = async (userId, workspaceId, query) => {
     }
 
     if (query.category) {
+        if (
+          !["MAINTENANCE", "CLEANLINESS", "SECURITY", "FACILITIES", "IT", "OTHER"].includes(
+            query.category
+          )
+        ) {
+          fail("Invalid category filter", 400);
+        }
         filter.category = query.category;
     }
     if (query.search && typeof query.search !== "string") {
@@ -200,13 +207,15 @@ const assignComplaint = async (
 
     if (!complaint) fail("Complaint not found", 404);
 
-    const assigneeMembership = await Membership.findOne({
-        user: assignedTo,
-        workspace: workspaceId
-    });
+    if (assignedTo) {
+        const assigneeMembership = await Membership.findOne({
+            user: assignedTo,
+            workspace: workspaceId
+        });
 
-    if (!assigneeMembership) {
-        fail("Assignee must be a member of this workspace", 400);
+        if (!assigneeMembership) {
+            fail("Assignee must be a member of this workspace", 400);
+        }
     }
 
     const previousAssignee = complaint.assignedTo;

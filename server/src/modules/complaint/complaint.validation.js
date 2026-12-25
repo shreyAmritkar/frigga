@@ -32,7 +32,8 @@ const updateComplaintSchema = z.object({
 });
 
 const assignComplaintSchema = z.object({
-  assignedTo: z.string().regex(/^[a-f\d]{24}$/i, "Invalid user ID")
+  // null removes the current assignee
+  assignedTo: z.string().regex(/^[a-f\d]{24}$/i, "Invalid user ID").nullable()
 });
 
 const statusSchema = z.object({

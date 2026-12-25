@@ -30,6 +30,8 @@ router.get("/", controller.getMyWorkspaces);
 
 router.get("/:id", controller.getWorkspaceDetails);
 
+router.post("/:id/invite-code", controller.regenerateInviteCode);
+
 router.get("/:id/members", controller.getMembers);
 
 router.patch(

@@ -6,8 +6,10 @@ const Membership = require("../membership/membership.model");
 const hashInviteCode = (code) =>
   crypto.createHash("sha256").update(code).digest("hex");
 
+const generateInviteCode = () => crypto.randomBytes(5).toString("hex").toUpperCase();
+
 const createWorkspace = async (userId, data) => {
-  const inviteCode = crypto.randomBytes(5).toString("hex").toUpperCase();
+  const inviteCode = generateInviteCode();
 
   const workspace = await Workspace.create({
     ...data,
@@ -58,6 +60,24 @@ const joinWorkspace = async (userId, inviteCode) => {
   });
 
   return workspace;
+};
+
+// Only the hash is stored, so a lost code is replaced rather than recovered.
+const regenerateInviteCode = async (userId, workspaceId) => {
+  const membership = await Membership.findOne({ user: userId, workspace: workspaceId });
+
+  if (!membership || membership.role !== "OWNER") {
+    const error = new Error("Only workspace owners can create invite codes");
+    error.statusCode = 403;
+    throw error;
+  }
+
+  const inviteCode = generateInviteCode();
+  await Workspace.findByIdAndUpdate(workspaceId, {
+    inviteCodeHash: hashInviteCode(inviteCode)
+  });
+
+  return inviteCode;
 };
 
 const getMyWorkspaces = async (userId) => {
@@ -156,6 +176,7 @@ const updateMemberRole = async (
 module.exports = {
   createWorkspace,
   joinWorkspace,
+  regenerateInviteCode,
   getMyWorkspaces,
   getWorkspaceDetails,
   getMembers,

@@ -20,4 +20,6 @@ export const updateMemberRole = (workspaceId, memberId, role) =>
   api.patch(`/workspaces/${workspaceId}/members/${memberId}/role`, {
     role
   });
-  
+
+export const regenerateInviteCode = (id) =>
+  api.post(`/workspaces/${id}/invite-code`);

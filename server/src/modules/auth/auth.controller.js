@@ -1,5 +1,6 @@
 
 const authService = require("./auth.service");
+const User = require("./user.model");
 
 const cookieOptions = {
   httpOnly: true,
@@ -58,8 +59,6 @@ const logout = (req, res) => {
   res.status(200).json({ success: true });
 };
 
-const User = require("./user.model");
-
 const getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id);
@@ -73,7 +72,7 @@ const getMe = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      user
+      user: { id: user._id, name: user.name, email: user.email }
     });
   } catch (error) {
     next(error);
